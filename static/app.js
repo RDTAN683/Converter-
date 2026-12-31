@@ -76,7 +76,7 @@ $('#paste').onclick = async () => {
   }
 };
 function busy(value) {
-  for (const el of [many, links, $('#pasteMany'), $('#clearMany'), input, $('#quality'), $('#platforms'), $('#clear'), $('#paste'), $('#inspect')]) el.disabled = value;
+  for (const el of [many, links, $('#addLink'), $('#pasteMany'), $('#clearMany'), input, $('#quality'), $('#platforms'), $('#clear'), $('#paste'), $('#inspect')]) el.disabled = value;
   controller.classList.toggle('busy', value);
   controller.querySelector('span').textContent = value ? 'Cancel' : many.checked ? 'Download all' : 'Download MP4';
 }
@@ -188,7 +188,7 @@ async function submitJob(preview) {
 
 // A batch uses the same single-video API, with at most two requests in flight.
 const many = $('#multiple');
-const links = $('#links');
+const links = $('#linkRows');
 const batchLimit = 10;
 let rows = [];
 
@@ -196,8 +196,78 @@ function splitLinks(text) {
   return text.trim().split(/\s+|[,;](?=https?:\/\/)/i)
     .map(url => url.replace(/[,;]$/, '')).filter(Boolean);
 }
+function fields() {
+  return [...links.querySelectorAll('textarea')];
+}
+function resizeField(field) {
+  if (!field.offsetWidth) return;
+  field.style.height = 'auto';
+  field.style.height = field.scrollHeight + 'px';
+}
+function setRows(values, focusIndex = 0) {
+  if (!values.length) values = [''];
+  while (links.children.length > values.length) links.lastElementChild.remove();
+  values.forEach((value, index) => {
+    const existing = links.children[index];
+    if (existing) {
+      existing.querySelector('textarea').value = value;
+      return;
+    }
+    const row = document.createElement('div');
+    const number = document.createElement('span');
+    const field = document.createElement('textarea');
+    const remove = document.createElement('button');
+    const label = 'Link ' + (index + 1);
+    number.textContent = index + 1;
+    field.setAttribute('aria-label', label);
+    field.rows = 1;
+    field.spellcheck = false;
+    field.placeholder = index ? 'Paste a video link' : 'Paste one or more links';
+    field.value = value;
+    if (!index) field.id = 'links';
+    field.oninput = () => {
+      const parts = splitLinks(field.value);
+      if (parts.length > 1) {
+        const all = fields().map(f => f.value);
+        all.splice(index, 1, ...parts);
+        setRows(all, index + parts.length - 1);
+        return;
+      }
+      resizeField(field);
+      countLinks();
+      feedback();
+    };
+    field.onkeydown = event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        const all = fields().map(f => f.value);
+        all.splice(index + 1, 0, '');
+        setRows(all, index + 1);
+      }
+    };
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remove ' + label);
+    remove.onclick = () => setRows(fields().filter(f => f !== field).map(f => f.value), index);
+    row.append(number, field, remove);
+    links.append(row);
+  });
+  fields().forEach(resizeField);
+  fields()[Math.min(focusIndex, values.length - 1)].focus();
+  countLinks();
+  feedback();
+}
+$('#addLink').onclick = () => setRows([...fields().map(f => f.value), ''], fields().length);
+new ResizeObserver(() => {
+  for (const field of fields()) {
+    if (field.offsetWidth !== field.lastWidth) {
+      field.lastWidth = field.offsetWidth;
+      resizeField(field);
+    }
+  }
+}).observe(links);
 function countLinks() {
-  const list = splitLinks(links.value);
+  const list = fields().flatMap(field => splitLinks(field.value));
   const unique = [...new Set(list)];
   $('#count').textContent = unique.length + ' / ' + batchLimit;
   $('#duplicates').hidden = unique.length === list.length;
@@ -208,19 +278,20 @@ function mode() {
   $('.entry').hidden = $('#platforms').hidden = many.checked;
   $('#batch').hidden = !many.checked;
   $('#results').hidden = !many.checked || !rows.length;
-  if (many.checked && !links.value) links.value = input.value.trim();
+  if (many.checked && !fields().some(f => f.value.trim())) setRows([input.value.trim()]);
+  if (many.checked) fields().forEach(resizeField);
   countLinks();
   $('#duplicates').hidden ||= !many.checked;
   feedback();
   busy(false);
-  (many.checked ? links : input).focus();
+  (many.checked ? fields()[0] : input).focus();
 }
 many.onchange = mode;
-links.oninput = () => { countLinks(); feedback(); };
+
 function pasteList(text) {
   const list = splitLinks(text);
   if (list.length < 2) return false;
-  links.value = list.join('\n');
+  setRows(list);
   many.checked = true;
   mode();
   return true;
@@ -233,18 +304,14 @@ $('#pasteMany').onclick = async () => {
     const text = await navigator.clipboard.readText();
     if (active || !many.checked) return;
     if (!text.trim()) throw new Error();
-    links.value = [links.value.trim(), text.trim()].filter(Boolean).join('\n');
-    links.oninput();
+    const current = fields().map(f => f.value.trim()).filter(Boolean);
+    setRows([...current, ...splitLinks(text)], current.length);
   } catch {
-    feedback('Paste directly into the box with Ctrl+V, Cmd+V or a long press.');
+    feedback('Paste directly into a link row with Ctrl+V, Cmd+V or a long press.');
+    fields()[0].focus();
   }
-  links.focus();
 };
-$('#clearMany').onclick = () => {
-  links.value = '';
-  links.oninput();
-  links.focus();
-};
+$('#clearMany').onclick = () => setRows([]);
 
 function makeRow(url, index) {
   const li = document.createElement('li');
@@ -337,7 +404,7 @@ async function startBatch(retry = false) {
     const list = countLinks();
     if (!list.length || list.length > batchLimit) {
       feedback('Enter 1 to 10 different links to start.', 'error');
-      links.focus();
+      fields()[0].focus();
       return;
     }
     $('#queue').replaceChildren();

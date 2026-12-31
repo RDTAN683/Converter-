@@ -25,6 +25,7 @@ with Fixture() as folder, sync_playwright() as p:
         "#links", "\n".join("https://instagram.com/p/abc" + str(i) for i in range(11))
     )
     page.click("#convert")
+    assert page.locator("#linkRows textarea").count() == 11
     assert "10" in page.inner_text("#status")
     page.click("#clearMany")
     page.click("#multiple")
@@ -40,6 +41,10 @@ with Fixture() as folder, sync_playwright() as p:
         "\n".join(links),
     )
     assert page.is_checked("#multiple")
+    assert page.locator("#linkRows textarea").count() == 5
+    assert page.locator("#links").evaluate("f => f.clientHeight >= 48 && f.scrollHeight == f.clientHeight")
+    page.click("#addLink")
+    page.click("[aria-label='Remove Link 6']")
     page.select_option("#quality", "2160")
     page.click("#convert")
     page.wait_for_selector("#queue li[data-state=working]")
