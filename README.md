@@ -2,6 +2,17 @@
 
 Convert a public Instagram Reel or video post to an MP4 in your browser. YouTube videos, Shorts and Facebook videos or Reels are also supported. The site starts on Instagram and detects the platform when you paste a link.
 
+## Host a personal instance on Render
+
+[Deploy ClipDock to Render](https://render.com/deploy?repo=https://github.com/RDTAN683/Converter-)
+
+1. Sign in to Render, select your workspace and review the single Free Docker web service in Singapore. If Free is unavailable, stop before accepting any charges.
+2. Set **CLIPDOCK_PASSWORD** to a unique random password of at least 20 ASCII characters. Keep it in your password manager. Apply the Blueprint.
+3. Once the service is live, open its HTTPS address. Enter **clipdock** as the username and your chosen password. Use the HTTPS address only.
+4. Check that `/healthz` returns `{"ready":true}` and try a short public Reel you have permission to download.
+
+The URL is publicly reachable with password protection. Only the health check is open. Free services can take time to wake up. Temporary downloads disappear on restarts. Some platforms restrict cloud server addresses. If a video fails from Render, try the local launcher. Future changes require a manual deploy from the Render dashboard.
+
 ## Start on Windows
 
 1. Install [64-bit Python 3.12 for Windows](https://www.python.org/downloads/windows/) with the Python launcher if you don't have it.

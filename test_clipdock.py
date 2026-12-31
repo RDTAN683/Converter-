@@ -130,3 +130,16 @@ class Media(unittest.TestCase):
             job.expires = time.monotonic() - 1
             self.assertEqual(client.get(path).status_code, 404)
             self.assertFalse(job.folder.exists())
+
+
+class Hosting(unittest.TestCase):
+    def test_hosted_access(self):
+        with patch.dict("os.environ", {"RENDER": "true", "CLIPDOCK_PASSWORD": "test-only"}):
+            with TestClient(app.app) as client:
+                self.assertEqual(client.get("/healthz").status_code, 200)
+                for path in ["/", "/app.js", "/api/jobs/abc/file"]:
+                    self.assertEqual(client.get(path).status_code, 401)
+                self.assertEqual(client.get("/", auth=("clipdock", "wrong")).status_code, 401)
+                self.assertEqual(client.get("/", auth=("clipdock", "test-only")).status_code, 200)
+                with patch.dict("os.environ", {"CLIPDOCK_PASSWORD": ""}):
+                    self.assertEqual(client.get("/").status_code, 503)

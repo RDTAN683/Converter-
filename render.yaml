@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: clipdock
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: CLIPDOCK_PASSWORD
+        sync: false
