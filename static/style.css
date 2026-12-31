@@ -128,3 +128,23 @@ dialog p{font-size:14px;margin-bottom:0}
   #inspect{font-size:12px;padding:8px 6px}
   #clear{width:23px;flex:none}
 }
+.mode-bar,.batch-bar,.mode-bar label,#queue li{display:flex;align-items:center;gap:10px}
+.mode-bar,.batch-bar{font-size:14px;justify-content:space-between}
+.mode-bar{margin:-6px 0 17px}
+.mode-bar label{cursor:pointer;font-weight:700;gap:7px}
+#multiple{width:17px;height:17px;margin:0;accent-color:var(--ink);cursor:pointer}
+#batch{text-align:left;margin-bottom:21px}
+#batch strong:first-child{margin-right:auto;font-size:18px}
+#batch button,#retry,#queue a{border:1px solid #a0adba;border-radius:7px;background:white;padding:6px 12px;font-size:14px;color:var(--ink);font-weight:700}
+#links{display:block;width:100%;padding:12px;border:2px solid var(--ink);border-radius:10px;resize:vertical;min-height:100px;font:16px/1.55 DM,Arial,sans-serif;color:var(--ink);margin:12px 0 6px}
+#batchHint,#duplicates,#results p{font-size:13px;color:#475970}
+#results{margin-top:22px;border-top:1px solid #c7c8bf;text-align:left}
+#results #batchSummary{font-size:16px;font-weight:800;color:var(--ink)}
+#queue{list-style:none;padding:0;margin:0}
+#queue li{padding:10px 0;border-bottom:1px solid #d6d8d2;font-size:14px}
+#queue li div{min-width:0;flex:1}
+#queue strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#queue small{font-size:13px;overflow-wrap:anywhere}
+#queue li[data-state=error] small{color:#a33316}
+#queue a{background:#ffdfb8;text-decoration:none}
+#queue a:hover,#batch button:hover,#retry:hover{background:#ffcc91}

@@ -26,6 +26,14 @@ If installation fails, check the internet connection, confirm Python 3.12 is ava
 
 Copy a public video link with **Share → Copy link**, paste it in ClipDock, leave **Best available** selected and click **Download MP4**. If the browser asks about clipboard access, you can also paste directly into the text field. Use **Save again** within five minutes if the automatic download doesn't start.
 
+### Download several videos
+
+Paste a list into the link field or turn on **Multiple links**. Put one link per line. You can mix Instagram, YouTube and Facebook in a batch of up to ten distinct links. ClipDock skips exact repeats. Select one quality and press **Download all**. Keep the tab open while it processes two videos at a time.
+
+Each MP4 downloads separately. Allow multiple downloads in your browser if prompted. Each completed row has a **Save** link for five minutes. **Cancel** stops unfinished items, and **Retry failed links** repeats only failed items. Switch off **Multiple links** to return to single-video quality previews.
+
+### Quality and limits
+
 - **Check quality** previews the selected stream without saving the video. The preview shows the dimensions, frame rate, video bitrate and approximate file size when reported by the platform. A fresh download can differ if available streams change.
 - **Best available** has no resolution ceiling. You can also prefer 4K (2160p), QHD (1440p), 1080p, 720p or 480p. Portrait videos use the short edge. The app reports the selected dimensions if the requested resolution is unavailable. It never upscales.
 - **Quality** uses the platform's available streams. It cannot recover detail lost during upload. Best available prioritizes resolution, then frame rate and bitrate. The other choices prefer a stream at or below the selected short-edge resolution. When none is available the smallest larger stream may be used.

@@ -69,16 +69,16 @@ $('#paste').onclick = async () => {
   try {
     const text = await navigator.clipboard.readText();
     if (!text.trim()) throw new Error();
-    if (!active) { input.value = text.trim(); update(); }
+    if (!active) { if (!pasteList(text)) { input.value = text.trim(); update(); } }
   } catch {
     input.focus();
     feedback('Paste directly in the link box with Ctrl+V, Cmd+V or a long press.');
   }
 };
 function busy(value) {
-  for (const el of [input, $('#quality'), $('#platforms'), $('#clear'), $('#paste'), $('#inspect')]) el.disabled = value;
+  for (const el of [many, links, $('#pasteMany'), $('#clearMany'), input, $('#quality'), $('#platforms'), $('#clear'), $('#paste'), $('#inspect')]) el.disabled = value;
   controller.classList.toggle('busy', value);
-  controller.querySelector('span').textContent = value ? 'Cancel' : 'Download MP4';
+  controller.querySelector('span').textContent = value ? 'Cancel' : many.checked ? 'Download all' : 'Download MP4';
 }
 async function api(path, method = 'GET', body) {
   const response = await fetch('/api/jobs' + path, {
@@ -86,7 +86,11 @@ async function api(path, method = 'GET', body) {
     body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000)
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Please check the video link.');
+  if (!response.ok) {
+    const error = new Error(typeof data.detail === 'string' ? data.detail : 'Please check the video link.');
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 function fileSize(bytes) {
@@ -128,7 +132,9 @@ function showResult(path, result) {
 $('#inspect').onclick = () => submitJob(true);
 form.onsubmit = event => {
   event.preventDefault();
-  submitJob(false);
+  if (active?.batch) cancelBatch();
+  else if (many.checked) startBatch();
+  else submitJob(false);
 };
 async function submitJob(preview) {
   if (active) {
@@ -179,3 +185,186 @@ async function submitJob(preview) {
     if (active === task) { active = null; busy(false); }
   }
 };
+
+// A batch uses the same single-video API, with at most two requests in flight.
+const many = $('#multiple');
+const links = $('#links');
+const batchLimit = 10;
+let rows = [];
+
+function splitLinks(text) {
+  return text.trim().split(/\s+|[,;](?=https?:\/\/)/i)
+    .map(url => url.replace(/[,;]$/, '')).filter(Boolean);
+}
+function countLinks() {
+  const list = splitLinks(links.value);
+  const unique = [...new Set(list)];
+  $('#count').textContent = unique.length + ' / ' + batchLimit;
+  $('#duplicates').hidden = unique.length === list.length;
+  $('#duplicates').textContent = (list.length - unique.length) + ' duplicate' + (list.length - unique.length === 1 ? '' : 's') + ' skipped';
+  return unique;
+}
+function mode() {
+  $('.entry').hidden = $('#platforms').hidden = many.checked;
+  $('#batch').hidden = !many.checked;
+  $('#results').hidden = !many.checked || !rows.length;
+  if (many.checked && !links.value) links.value = input.value.trim();
+  countLinks();
+  $('#duplicates').hidden ||= !many.checked;
+  feedback();
+  busy(false);
+  (many.checked ? links : input).focus();
+}
+many.onchange = mode;
+links.oninput = () => { countLinks(); feedback(); };
+function pasteList(text) {
+  const list = splitLinks(text);
+  if (list.length < 2) return false;
+  links.value = list.join('\n');
+  many.checked = true;
+  mode();
+  return true;
+}
+input.onpaste = event => {
+  if (!active && pasteList(event.clipboardData?.getData('text') || '')) event.preventDefault();
+};
+$('#pasteMany').onclick = async () => {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (active || !many.checked) return;
+    if (!text.trim()) throw new Error();
+    links.value = [links.value.trim(), text.trim()].filter(Boolean).join('\n');
+    links.oninput();
+  } catch {
+    feedback('Paste directly into the box with Ctrl+V, Cmd+V or a long press.');
+  }
+  links.focus();
+};
+$('#clearMany').onclick = () => {
+  links.value = '';
+  links.oninput();
+  links.focus();
+};
+
+function makeRow(url, index) {
+  const li = document.createElement('li');
+  const info = document.createElement('div');
+  const title = document.createElement('strong');
+  const note = document.createElement('small');
+  const save = document.createElement('a');
+  title.textContent = (index + 1) + '. ' + url;
+  title.title = url;
+  save.textContent = 'Save';
+  save.download = '';
+  save.hidden = true;
+  info.append(title, note);
+  li.append(info, save);
+  $('#queue').append(li);
+  const row = {url, save, set(state, message) {
+    row.state = li.dataset.state = state;
+    note.textContent = message;
+  }};
+  row.set('queued', 'Queued');
+  return row;
+}
+function summary() {
+  const count = state => rows.filter(row => row.state === state).length;
+  const parts = [count('ready') + ' of ' + rows.length + ' ready'];
+  for (const status of ['error', 'cancelled', 'expired']) {
+    if (count(status)) parts.push(count(status) + ' ' + (status === 'error' ? 'failed' : status));
+  }
+  $('#batchSummary').textContent = parts.join(' · ');
+  $('#retry').hidden = !!active || !count('error');
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const removeJob = path => api(path, 'DELETE').catch(() => {});
+async function downloadRow(task, row) {
+  let path;
+  try {
+    for (let attempt = 0; !task.cancelled; attempt++) {
+      row.set('working', 'Checking link…');
+      try {
+        const job = await api('', 'POST', {url:row.url, quality:task.quality});
+        path = '/' + job.id;
+        if (task.cancelled) return removeJob(path);
+        task.paths.add(path);
+        row.set('working', 'Checking ' + job.platform + '…');
+        break;
+      } catch (error) {
+        if (task.cancelled) return;
+        if (error.status !== 429 || attempt >= 5) throw error;
+        row.set('working', 'Waiting for a download slot…');
+        await wait(3000);
+      }
+    }
+    while (!task.cancelled) {
+      await wait(1000);
+      if (task.cancelled) return;
+      const data = await api(path);
+      if (task.cancelled) return;
+      if (data.state === 'error') throw new Error(data.detail);
+      if (data.state === 'ready') {
+        const {width, height} = data.stats || {};
+        row.set('ready', [width && height && width + ' × ' + height, fileSize(data.size)].filter(Boolean).join(' · '));
+        task.paths.delete(path);
+        row.save.href = '/api/jobs' + path + '/file';
+        row.save.hidden = false;
+        row.save.click();
+        setTimeout(() => {
+          row.save.hidden = true;
+          row.set('expired', 'Save link expired');
+          if (rows.includes(row)) summary();
+        }, 295000);
+        return;
+      }
+      if (data.state === 'downloading') row.set('working', 'Downloading… ' + data.detail);
+      if (data.state === 'packaging') row.set('working', 'Preparing MP4…');
+    }
+  } catch (error) {
+    if (!task.cancelled) {
+      row.set('error', error.name === 'Error' ? error.message : 'Connection interrupted. Retry this link.');
+      if (path) await removeJob(path);
+    }
+  } finally {
+    task.paths.delete(path);
+    if (active === task) summary();
+  }
+}
+async function startBatch(retry = false) {
+  if (active) return;
+  feedback();
+  if (!retry) {
+    const list = countLinks();
+    if (!list.length || list.length > batchLimit) {
+      feedback('Enter 1 to 10 different links to start.', 'error');
+      links.focus();
+      return;
+    }
+    $('#queue').replaceChildren();
+    rows = list.map(makeRow);
+  }
+  const pending = rows.filter(row => row.state === (retry ? 'error' : 'queued'));
+  pending.forEach(row => row.set('queued', 'Queued'));
+  const task = active = {batch:true, paths:new Set(), quality:$('#quality').value};
+  $('#results').hidden = false;
+  busy(true);
+  summary();
+  async function worker() {
+    while (!task.cancelled && pending.length) await downloadRow(task, pending.shift());
+  }
+  await Promise.all([worker(), worker()]);
+  if (active === task) {
+    active = null;
+    busy(false);
+    summary();
+  }
+}
+function cancelBatch() {
+  active.cancelled = true;
+  active.paths.forEach(removeJob);
+  rows.filter(row => ['working','queued'].includes(row.state)).forEach(row => row.set('cancelled', 'Cancelled'));
+  active = null;
+  busy(false);
+  summary();
+}
+$('#retry').onclick = () => startBatch(true);

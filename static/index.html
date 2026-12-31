@@ -48,6 +48,19 @@
         <button type="button" id="inspect" hidden>Check quality</button>
         <button type="button" id="clear" aria-label="Clear link" hidden>×</button>
       </div>
+      <section id="batch" hidden>
+        <div class="batch-bar">
+          <strong>Video links</strong>
+          <button type="button" id="pasteMany">Paste</button>
+          <button type="button" id="clearMany">Clear</button>
+        </div>
+        <textarea id="links" aria-label="Video links" aria-describedby="batchHint" rows="4" spellcheck="false" placeholder="Paste one video link per line"></textarea>
+        <div class="batch-bar" id="batchHint"><span>Mix all three platforms</span><strong id="count">0 / 10</strong></div>
+      </section>
+      <div class="mode-bar">
+        <label><input type="checkbox" id="multiple"> Multiple links</label>
+        <span id="duplicates" hidden></span>
+      </div>
       <div class="actions">
         <label class="quality">
           <svg class="icon" viewBox="0 0 24 24"><path d="M4 19v-3m5 3v-7m5 7V8m5 11V4" stroke-width="3"/></svg>
@@ -65,6 +78,12 @@
       </div>
       <div id="metrics" hidden></div>
       <div id="feedback" hidden><span role="status" id="status"></span><a hidden id="save" download>Save again</a></div>
+      <section id="results" hidden aria-label="Batch results">
+        <p id="batchSummary" role="status"></p>
+        <ol id="queue"></ol>
+        <p>Allow multiple downloads if prompted. Use Save for any missed MP4 within five minutes.</p>
+        <button type="button" id="retry" hidden>Retry failed links</button>
+      </section>
     </form>
     <p class="notice"><svg class="icon" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5z"/><path d="m8.5 11.5 2.5 2.6 4.7-5"/></svg>Only download videos you own or have permission to save.</p>
   </main>
@@ -76,6 +95,7 @@
       <li><strong>Paste it here.</strong> ClipDock picks the platform automatically. For a carousel, use a single video post when possible. Only the first item is processed.</li>
       <li><strong>Choose a quality and download.</strong> Use Check quality to preview the selected stream and estimated size when available. Best available prioritizes the highest known resolution, then frame rate and video bitrate. Other choices prefer the closest stream at or below your selection, or the smallest one available. ClipDock never upscales video.</li>
     </ol>
+    <p>For a batch, select Multiple links or paste several links directly. Keep this tab open while ClipDock prepares up to ten videos. Each saves as a separate MP4.</p>
     <p>ClipDock copies the video without re-encoding. Some MP4 codecs may require a player like VLC. Files are available for five minutes.</p>
     <p>Use recorded videos up to 512 MB. Private, restricted or sign-in-only links won't work.</p>
   </dialog>
