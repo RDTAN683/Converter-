@@ -47,8 +47,8 @@ fieldset button:hover:not(:disabled){border-color:var(--ink)}
 .entry:focus-within{outline:3px solid #62bdf9;outline-offset:2px}
 input{flex:1;padding:0;height:100%;outline:none;color:var(--ink)}
 input::placeholder{color:#727c8a}
-#paste{font-size:14px;background:#eff3f6;gap:6px;color:var(--ink);border:1px solid #c5cfd6;border-radius:7px;padding:8px 13px}
-#paste:hover{background:#e0ebf1}
+#paste,#inspect{font-size:14px;background:#eff3f6;gap:6px;color:var(--ink);border:1px solid #c5cfd6;border-radius:7px;padding:8px 13px}
+#paste:hover,#inspect:hover{background:#e0ebf1}
 #paste svg{width:16px;height:18px}
 #clear,#close{font-size:28px;width:34px;line-height:1}
 .actions{grid-template-columns:2fr 3fr;gap:16px}
@@ -118,4 +118,13 @@ dialog p{font-size:14px;margin-bottom:0}
 }
 @media(max-width:700px){
   main{margin-top:clamp(29px,calc(37svh - 241px),126px)}
+}
+
+#inspect{flex:none;white-space:nowrap}
+#metrics{margin:24px 0 0;line-height:1.55;font-size:14px;font-weight:550}
+#metrics strong{display:block;font-size:16px}
+#metrics:not([hidden])+#feedback{margin-top:8px}
+@media(max-width:530px){
+  #inspect{font-size:12px;padding:8px 6px}
+  #clear{width:23px;flex:none}
 }

@@ -45,6 +45,7 @@
         <svg class="icon" viewBox="0 0 24 24"><path d="m9 15 6-6m-5 0 4-4a4 4 0 0 1 5.7 5.7l-4 4m-1.7.3-4 4a4 4 0 0 1-5.7-5.7l4-4"/></svg>
         <input type="url" id="link" aria-label="Public video link" placeholder="Paste an Instagram link here" autocomplete="off" maxlength="2048" spellcheck="false" required>
         <button type="button" id="paste"><svg class="icon" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6q-2 0-2 2v12q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-2"/></svg>Paste</button>
+        <button type="button" id="inspect" hidden>Check quality</button>
         <button type="button" id="clear" aria-label="Clear link" hidden>×</button>
       </div>
       <div class="actions">
@@ -52,6 +53,8 @@
           <svg class="icon" viewBox="0 0 24 24"><path d="M4 19v-3m5 3v-7m5 7V8m5 11V4" stroke-width="3"/></svg>
           <select id="quality" aria-label="Preferred quality">
             <option value="best">Best available</option>
+            <option value="2160">4K · 2160p</option>
+            <option value="1440">QHD · 1440p</option>
             <option value="1080">Prefer 1080p</option>
             <option value="720">Prefer 720p</option>
             <option value="480">Prefer 480p</option>
@@ -60,6 +63,7 @@
         </label>
         <button id="convert" type="submit"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Download MP4</span></button>
       </div>
+      <div id="metrics" hidden></div>
       <div id="feedback" hidden><span role="status" id="status"></span><a hidden id="save" download>Save again</a></div>
     </form>
     <p class="notice"><svg class="icon" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5z"/><path d="m8.5 11.5 2.5 2.6 4.7-5"/></svg>Only download videos you own or have permission to save.</p>
@@ -70,7 +74,7 @@
     <ol>
       <li><strong>Copy the video link.</strong> Use Share → Copy link on a public Instagram Reel or video post, YouTube video or Short, or Facebook video or Reel.</li>
       <li><strong>Paste it here.</strong> ClipDock picks the platform automatically. For a carousel, use a single video post when possible. Only the first item is processed.</li>
-      <li><strong>Choose a quality and download.</strong> Best available keeps the highest accessible resolution. Other choices prefer the closest stream at or below your selection, or the smallest one available.</li>
+      <li><strong>Choose a quality and download.</strong> Use Check quality to preview the selected stream and estimated size when available. Best available prioritizes the highest known resolution, then frame rate and video bitrate. Other choices prefer the closest stream at or below your selection, or the smallest one available. ClipDock never upscales video.</li>
     </ol>
     <p>ClipDock copies the video without re-encoding. Some MP4 codecs may require a player like VLC. Files are available for five minutes.</p>
     <p>Use recorded videos up to 512 MB. Private, restricted or sign-in-only links won't work.</p>

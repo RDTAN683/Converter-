@@ -1,5 +1,6 @@
 """Single-worker, personal video downloader. Run with python app.py."""
 import asyncio
+import json
 import os
 import secrets
 import shutil
@@ -29,7 +30,8 @@ EXPIRED = "This download expired. Please convert the link again."
 
 class Submission(BaseModel):
     url: str = Field(max_length=2048)
-    quality: Literal["best", "1080", "720", "480"] = "best"
+    quality: Literal["best", "2160", "1440", "1080", "720", "480"] = "best"
+    preview: bool = False
 
 
 @dataclass
@@ -42,6 +44,8 @@ class Job:
     expires: float = 0
     task: asyncio.Task | None = None
     readers: int = 0
+    stats: dict | None = None
+    verified: bool = False
 
 
 jobs: dict[str, Job] = {}
@@ -52,7 +56,7 @@ def command(url, quality):
     # Respect a configured system CA bundle on managed networks.
     trust = ["--compat-options", "no-certifi"] if os.getenv("CURL_CA_BUNDLE") else []
     return [
-        sys.executable, "-u", "-m", "yt_dlp", *trust, "--ignore-config", "--no-plugin-dirs",
+        sys.executable, "-u", str(Path(__file__).with_name("media.py").resolve()), *trust, "--ignore-config", "--no-plugin-dirs",
         "--no-cache-dir", "--no-playlist", "--playlist-items", "1",
         "--match-filters", "!is_live & live_status!=?is_upcoming", "--js-runtimes", "node",
         "--max-filesize", str(LIMIT), "--socket-timeout", "15",
@@ -61,8 +65,8 @@ def command(url, quality):
         "--progress", "--progress-delta", "0.5",
         "--progress-template", "download:transfer %(progress._percent_str)s",
         "--progress-template", "postprocess:packaging",
-        "--print", "before_dl:video %(resolution)s",
-        "-S", sort + ",fps,br,ext:mp4:m4a", "-f", "bv*+ba/b/bv",
+        "--quiet", "--format-sort-force",
+        "-S", sort + ",fps,vbr,br,ext:mp4:m4a", "-f", "bv*+ba/b/bv",
         "--merge-output-format", "mp4", "--remux-video", "mp4",
         "-o", "clip.%(ext)s", "--", url,
     ]
@@ -70,6 +74,8 @@ def command(url, quality):
 
 def error_for(platform, log):
     log = log.lower()
+    if "could not verify the downloaded video" in log:
+        return "This file has no readable video track. Try a different quality."
     if "filesize" in log or "larger than" in log:
         return TOO_BIG
     if "error: unable to download video data: http error 403" in log:
@@ -102,19 +108,24 @@ async def stop(process):
 
 async def download(job, submission):
     _, url = await resolve_link(submission.url)
+    args = command(url, submission.quality)
+    if submission.preview:
+        args[args.index("--no-simulate")] = "--simulate"
     process = await asyncio.create_subprocess_exec(
-        *command(url, submission.quality), cwd=job.folder, start_new_session=os.name != "nt",
+        *args, cwd=job.folder, start_new_session=os.name != "nt",
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
         stdin=asyncio.subprocess.DEVNULL)
     log = ""
-    resolution = ""
     try:
         async for line in process.stdout:
             value = line.decode(errors="replace").strip()
             log = (log + "\n" + value)[-8192:]
-            if value.startswith("video "):
-                resolution = value[6:] if "x" in value else ""
-                job.state = "downloading"
+            if value.startswith("clipdock "):
+                event = json.loads(value[9:])
+                job.stats = event["stats"]
+                job.verified = event["stage"] == "verified"
+                if not submission.preview:
+                    job.state = "downloading"
             elif value.startswith("transfer "):
                 job.state = "downloading"
                 job.detail = value[9:].strip() if "%" in value else ""
@@ -130,13 +141,16 @@ async def download(job, submission):
         result = await process.wait()
     finally:
         await stop(process)
+    if submission.preview and result == 0 and job.stats is not None:
+        job.state = "preview"
+        return
     output = job.folder / "clip.mp4"
     if result or not output.is_file() or not output.stat().st_size:
         raise LinkError(error_for(job.platform, log))
     job.size = output.stat().st_size
     if job.size > LIMIT:
         raise LinkError(TOO_BIG)
-    job.state, job.detail = "ready", resolution
+    job.state, job.detail = "ready", ""
 
 
 async def convert(job, submission):
@@ -240,7 +254,8 @@ def lookup(key):
 @app.get("/api/jobs/{key}")
 async def status(key: str):
     job = lookup(key)
-    return {"state": job.state, "detail": job.detail, "size": job.size}
+    return {"state": job.state, "detail": job.detail, "size": job.size,
+            "stats": job.stats, "verified": job.verified}
 
 
 @app.delete("/api/jobs/{key}")

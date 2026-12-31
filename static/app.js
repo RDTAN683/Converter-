@@ -27,6 +27,7 @@ $('#theme').onclick = () => {
 
 function feedback(message = '', kind = '') {
   clearTimeout(expiry);
+  $('#metrics').hidden = true;
   $('#feedback').hidden = !message;
   $('#feedback').className = kind;
   $('#status').textContent = message;
@@ -44,7 +45,7 @@ function choose(site) {
 function update() {
   feedback();
   const text = input.value.trim();
-  $('#clear').hidden = !text;
+  $('#inspect').hidden = $('#clear').hidden = !text;
   $('#paste').hidden = !!text;
   try {
     const host = new URL(text.includes('://') ? text : 'https://' + text).hostname.replace(/^(www|m|web|music)\./, '');
@@ -75,7 +76,7 @@ $('#paste').onclick = async () => {
   }
 };
 function busy(value) {
-  for (const el of [input, $('#quality'), $('#platforms'), $('#clear'), $('#paste')]) el.disabled = value;
+  for (const el of [input, $('#quality'), $('#platforms'), $('#clear'), $('#paste'), $('#inspect')]) el.disabled = value;
   controller.classList.toggle('busy', value);
   controller.querySelector('span').textContent = value ? 'Cancel' : 'Download MP4';
 }
@@ -88,17 +89,48 @@ async function api(path, method = 'GET', body) {
   if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Please check the video link.');
   return data;
 }
+function fileSize(bytes) {
+  return bytes < 1048576 ? Math.ceil(bytes / 1024) + ' KiB' : (bytes / 1048576).toFixed(1) + ' MiB';
+}
+function showQuality(result) {
+  const {width, height, fps, vbr, estimatedBytes} = result.stats || {};
+  const shortEdge = Math.min(width, height);
+  const longEdge = Math.max(width, height);
+  const label = shortEdge === 2160 && longEdge >= 3840 ? '4K' :
+    shortEdge === 1440 && longEdge === 2560 ? 'QHD' : '';
+  const metrics = $('#metrics');
+  const title = document.createElement('strong');
+  const dims = shortEdge ? width + ' × ' + height : 'Resolution unavailable';
+  title.textContent = [result.verified ? 'Verified MP4' : 'Selected stream', dims, label].filter(Boolean).join(' · ');
+  const values = [];
+  if (fps) values.push(Number(fps.toFixed(2)) + ' fps');
+  if (vbr) values.push(Math.round(vbr).toLocaleString() + ' kbps video');
+  if (result.size) values.push(fileSize(result.size));
+  else if (estimatedBytes) values.push('≈ ' + fileSize(estimatedBytes));
+  metrics.replaceChildren(title, document.createTextNode(values.join(' · ')));
+  const requested = Number($('#quality').value);
+  if (requested && shortEdge && requested !== shortEdge) {
+    const note = document.createElement('div');
+    note.textContent = requested + 'p unavailable. Selected ' + shortEdge + 'p.';
+    metrics.append(note);
+  }
+  metrics.hidden = false;
+}
 function showResult(path, result) {
-  const size = result.size < 1048576 ? Math.ceil(result.size / 1024) + ' KB' : (result.size / 1048576).toFixed(1) + ' MB';
-  feedback(['MP4 ready', result.detail, size].filter(Boolean).join(' · '));
+  feedback('MP4 ready');
+  showQuality(result);
   const save = $('#save');
   save.href = '/api/jobs' + path + '/file';
   save.hidden = false;
   save.click();
   expiry = setTimeout(() => feedback('Download expired. Convert again to get a new copy.'), 295000);
 }
-form.onsubmit = async event => {
+$('#inspect').onclick = () => submitJob(true);
+form.onsubmit = event => {
   event.preventDefault();
+  submitJob(false);
+};
+async function submitJob(preview) {
   if (active) {
     active.cancelled = true;
     if (active.path) api(active.path, 'DELETE').catch(() => {});
@@ -116,7 +148,7 @@ form.onsubmit = async event => {
   busy(true);
   feedback('Checking the video link…', 'progress');
   try {
-    const job = await api('', 'POST', {url:input.value.trim(), quality:$('#quality').value});
+    const job = await api('', 'POST', {url:input.value.trim(), quality:$('#quality').value, preview});
     task.path = '/' + job.id;
     if (task.cancelled) { await api(task.path, 'DELETE'); return; }
     choose(job.platform);
@@ -126,6 +158,11 @@ form.onsubmit = async event => {
       const data = await api(task.path);
       if (task.cancelled) return;
       if (data.state === 'error') throw new Error(data.detail);
+      if (data.state === 'preview') {
+        feedback('Quality checked. Download when ready.');
+        showQuality(data);
+        return;
+      }
       if (data.state === 'ready') { showResult(task.path, data); return; }
       const message = {
         checking: 'Checking ' + job.platform + '…',
@@ -133,6 +170,7 @@ form.onsubmit = async event => {
         packaging: 'Preparing your MP4…'
       };
       feedback(message[data.state], 'progress');
+      if (data.stats) showQuality(data);
     }
   } catch (error) {
     if (!task.cancelled) feedback(error.name === 'Error' ? error.message :
