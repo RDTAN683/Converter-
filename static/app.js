@@ -225,6 +225,18 @@ function setRows(values, focusIndex = 0) {
     field.placeholder = index ? 'Paste a video link' : 'Paste one or more links';
     field.value = value;
     if (!index) field.id = 'links';
+    field.onpaste = event => {
+      const list = splitLinks(event.clipboardData?.getData('text') || '');
+      if (!list.length) return;
+      const selectedAll = field.selectionStart === 0 && field.selectionEnd === field.value.length;
+      const append = field.value.trim() && !selectedAll;
+      if (list.length === 1 && (!append || !/^https?:\/\//i.test(list[0]))) return;
+      event.preventDefault();
+      const all = fields().map(f => f.value);
+      const start = append ? index + 1 : index;
+      all.splice(start, append ? 0 : 1, ...list);
+      setRows(all, start + list.length - 1);
+    };
     field.oninput = () => {
       const parts = splitLinks(field.value);
       if (parts.length > 1) {
@@ -311,7 +323,12 @@ $('#pasteMany').onclick = async () => {
     fields()[0].focus();
   }
 };
-$('#clearMany').onclick = () => setRows([]);
+$('#clearMany').onclick = () => {
+  rows = [];
+  $('#queue').replaceChildren();
+  $('#results').hidden = true;
+  setRows([]);
+};
 
 function makeRow(url, index) {
   const li = document.createElement('li');

@@ -43,6 +43,15 @@ with Fixture() as folder, sync_playwright() as p:
     assert page.is_checked("#multiple")
     assert page.locator("#linkRows textarea").count() == 5
     assert page.locator("#links").evaluate("f => f.clientHeight >= 48 && f.scrollHeight == f.clientHeight")
+    page.locator("#links").evaluate(
+        """(el,text)=>{el.setSelectionRange(el.value.length,el.value.length);
+        const dt=new DataTransfer(); dt.setData('text/plain',text);
+        el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,cancelable:true}))}""",
+        links[2],
+    )
+    assert page.locator("#links").input_value() == LINK
+    assert page.locator("#linkRows textarea").nth(1).input_value() == links[2]
+    page.click("[aria-label='Remove Link 2']")
     page.click("#addLink")
     page.click("[aria-label='Remove Link 6']")
     page.select_option("#quality", "2160")
@@ -64,6 +73,9 @@ with Fixture() as folder, sync_playwright() as p:
     page.wait_for_selector("#retry:visible")
     assert len(downloads) == 4
     assert page.evaluate("document.body.scrollWidth <= innerWidth")
+    page.click("#clearMany")
+    assert page.locator("#results").is_hidden()
+    assert page.locator("#links").input_value() == ""
     page.set_viewport_size({"width": 1366, "height": 768})
     page.click("#multiple")
     page.fill("#link", LINK)
