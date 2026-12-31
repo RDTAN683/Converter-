@@ -133,13 +133,11 @@ class Media(unittest.TestCase):
 
 
 class Hosting(unittest.TestCase):
-    def test_hosted_access(self):
-        with patch.dict("os.environ", {"RENDER": "true", "CLIPDOCK_PASSWORD": "test-only"}):
+    def test_public_access(self):
+        with patch.dict("os.environ", {"RENDER": "true"}):
             with TestClient(app.app) as client:
-                self.assertEqual(client.get("/healthz").status_code, 200)
-                for path in ["/", "/app.js", "/api/jobs/abc/file"]:
-                    self.assertEqual(client.get(path).status_code, 401)
-                self.assertEqual(client.get("/", auth=("clipdock", "wrong")).status_code, 401)
-                self.assertEqual(client.get("/", auth=("clipdock", "test-only")).status_code, 200)
-                with patch.dict("os.environ", {"CLIPDOCK_PASSWORD": ""}):
-                    self.assertEqual(client.get("/").status_code, 503)
+                for path in ["/", "/app.js", "/healthz"]:
+                    response = client.get(path)
+                    self.assertEqual(response.status_code, 200)
+                    self.assertNotIn("www-authenticate", response.headers)
+                self.assertEqual(client.get("/api/jobs/abc/file").status_code, 404)

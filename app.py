@@ -1,7 +1,5 @@
 """Single-worker, personal video downloader. Run with python app.py."""
 import asyncio
-import base64
-import binascii
 import os
 import secrets
 import shutil
@@ -196,29 +194,11 @@ app.add_middleware(
 )
 
 
-def authorized(header, password):
-    scheme, _, encoded = header.partition(" ")
-    if scheme.lower() != "basic":
-        return False
-    try:
-        credentials = base64.b64decode(encoded, validate=True)
-    except (ValueError, binascii.Error):
-        return False
-    return secrets.compare_digest(credentials, b"clipdock:" + password.encode())
-
-
 @app.middleware("http")
 async def headers(request: Request, call_next):
-    password = os.getenv("CLIPDOCK_PASSWORD")
-    if os.getenv("RENDER") and not password:
-        return JSONResponse({"detail": "Set CLIPDOCK_PASSWORD to enable this service."}, 503)
     if request.url.path == "/healthz" and request.method in {"GET", "HEAD"}:
         ready = all(shutil.which(tool) for tool in ("node", "ffmpeg", "ffprobe"))
         return JSONResponse({"ready": ready}, 200 if ready else 503)
-    if password and not authorized(request.headers.get("authorization", ""), password):
-        return JSONResponse({"detail": "Sign in to ClipDock."}, 401,
-                            headers={"WWW-Authenticate": 'Basic realm="ClipDock", charset="UTF-8"',
-                                     "Cache-Control": "no-store"})
     if request.method in {"POST", "DELETE"}:
         if request.headers.get("x-clipdock") != "1":
             return JSONResponse({"detail": "Use the ClipDock form."}, 403)

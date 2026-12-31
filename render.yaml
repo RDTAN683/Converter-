@@ -7,6 +7,3 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /healthz
     autoDeployTrigger: "off"
-    envVars:
-      - key: CLIPDOCK_PASSWORD
-        sync: false
