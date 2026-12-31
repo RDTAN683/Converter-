@@ -104,7 +104,7 @@ function showQuality(result) {
   title.textContent = [result.verified ? 'Verified MP4' : 'Selected stream', dims, label].filter(Boolean).join(' · ');
   const values = [];
   if (fps) values.push(Number(fps.toFixed(2)) + ' fps');
-  if (vbr) values.push(Math.round(vbr).toLocaleString() + ' kbps video');
+  if (vbr) values.push((result.verified ? '' : '≈ ') + Math.round(vbr).toLocaleString() + ' kbps video');
   if (result.size) values.push(fileSize(result.size));
   else if (estimatedBytes) values.push('≈ ' + fileSize(estimatedBytes));
   metrics.replaceChildren(title, document.createTextNode(values.join(' · ')));

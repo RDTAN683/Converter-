@@ -32,7 +32,7 @@ def probe(header=None):
     cmd = [
         "ffprobe", "-v", "error", "-protocol_whitelist", "pipe" if data else "file",
         "-f", "mov", "-select_streams", "V:0",
-        "-show_entries", "stream=width,height,avg_frame_rate,bit_rate",
+        "-show_entries", "stream=width,height,avg_frame_rate,bit_rate,duration",
         "-of", "json", "pipe:0" if data else "clip.mp4",
     ]
     result = subprocess.run(cmd, input=header, capture_output=True, timeout=8, check=True)
@@ -46,8 +46,23 @@ def probe(header=None):
         fps = None
     if fps:
         details["fps"] = round(fps, 3)
-    if bitrate := number(stream.get("bit_rate")):
-        details["vbr"] = round(bitrate / 1000, 2)
+    if data:
+        if bitrate := number(stream.get("bit_rate")):
+            details["vbr"] = round(bitrate / 1000, 2)
+    elif duration := number(stream.get("duration")):
+        # Header rates can describe just one fragment. Count the video payload
+        # alone, excluding audio and MP4 overhead. Never decode or transcode.
+        try:
+            packets = subprocess.run([
+                "ffprobe", "-v", "error", "-protocol_whitelist", "file", "-f", "mov",
+                "-select_streams", "V:0", "-show_entries", "packet=size",
+                "-of", "default=noprint_wrappers=1:nokey=1", "clip.mp4",
+            ], capture_output=True, timeout=25, check=True)
+            size = sum(int(n) for n in packets.stdout.splitlines() if n.isdigit())
+            if size and not packets.stderr:
+                details["vbr"] = round(size * 8 / duration / 1000, 2)
+        except (OSError, subprocess.SubprocessError):
+            pass
     return details
 
 

@@ -123,6 +123,12 @@ class Media(unittest.TestCase):
             self.assertEqual(len(result.content), status["size"])
             final = folder / "result.mp4"
             final.write_bytes(result.content)
+            if shutil.which("ffprobe"):
+                packets = subprocess.check_output([
+                    "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                    "packet=size", "-of", "json", str(final)])
+                video_bytes = sum(int(p["size"]) for p in json.loads(packets)["packets"])
+                self.assertAlmostEqual(status["stats"]["vbr"], video_bytes * 8 / 1000, places=1)
             for source, kind in [("audio.m4a", "a"), ("video.mp4", "v")]:
                 self.assertEqual(stream_hash(folder / source, kind), stream_hash(final, kind))
             self.assertEqual(client.get(path+"/file", headers={"Range":"bytes=0-19"}).status_code, 206)
